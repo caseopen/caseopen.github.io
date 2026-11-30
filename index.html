@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Case Gamble</title>
+<title>Case Open</title>
 <style>
 :root{--bg:#1a1612;--panel:#26211c;--line:rgba(255,255,255,.12);--txt:#fff;--dim:rgba(255,255,255,.55);--blue:#5cb3e0;--gold:#f0c040;--green:#4caf50;--red:#eb4b4b;
 --mil-spec:#4b69ff;--restricted:#8847ff;--classified:#d32ce6;--covert:#eb4b4b;--extraordinary:#e4ae39;--consumer:#aaa}
@@ -139,8 +139,8 @@ td{padding:14px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}tr.
 <script>
 /* ---------- Config ---------- */
 const CFG = {
-  url: 'https://qmbtyjhwddepjzsondwh.supabase.co',
-  key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFtYnR5amh3ZGRlcGp6c29uZHdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIzMDEwMjEsImV4cCI6MjA4Nzg3NzAyMX0.H_E2srRGsywrg60hICa93vzorUpk5Qf_OGjnVczHX9g',
+  url: 'https://dzvjmemgatyehytorvih.supabase.co',
+  key: 'sb_publishable_HMCY1xC1o7fHKLYhmc2QcA_jHa8-aiV', // publishable key only, never the secret key
   speedSellCost: 5000, startCents: 20, img: 'images/'
 };
 const RAR = { 'mil-spec':{n:'Mil-Spec',sell:10,rank:1}, restricted:{n:'Restricted',sell:50,rank:2}, classified:{n:'Classified',sell:150,rank:3}, covert:{n:'Covert',sell:500,rank:4}, extraordinary:{n:'Extraordinary',sell:2500,rank:5}, consumer:{n:'Consumer',sell:0,rank:0} };
@@ -379,7 +379,7 @@ $('nCancel').onclick = () => close('nameM'); $('profile').onclick = () => askNam
 
 /* ---------- Supabase + leaderboard ---------- */
 async function sb(path, method = 'GET', body, jwt) {
-  const res = await fetch(CFG.url + '/rest/v1/' + path, { method, headers: { apikey: CFG.key, Authorization: 'Bearer ' + (jwt || CFG.key), 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(CFG.url + '/rest/v1/' + path, { method, headers: Object.assign({ apikey: CFG.key, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, jwt ? { Authorization: 'Bearer ' + jwt } : {}), body: body ? JSON.stringify(body) : undefined });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const t = await res.text(); return t ? JSON.parse(t) : null;
 }
