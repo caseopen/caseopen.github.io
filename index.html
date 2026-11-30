@@ -81,7 +81,7 @@ td{padding:14px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}tr.
 <body>
 <header class="top">
   <div class="row"><button class="btn" id="ssBtn" title="Sell many items at once">🔒 Speed sell · $ 50.00</button></div>
-  <div class="title">Case Gamble</div>
+  <div class="title">Case Open</div>
   <div class="row"><div class="bal" id="bal">0.20 $</div><button class="btn" id="profile" aria-label="Change username">Profile</button></div>
 </header>
 <nav id="nav">
@@ -109,8 +109,9 @@ td{padding:14px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}tr.
  <section class="tab" id="info">
   <h2>Your stats</h2>
   <div class="stats" id="stats"></div>
+  <p class="note" id="syncMsg"></p>
   <p class="note">v2.0 · Cases are free and open instantly. Sell skins for cash, unlock Speed sell for bulk sales, and climb the leaderboard. Odds for every case are listed under “View contents”.</p>
-  <div class="acts" style="justify-content:flex-start"><button class="btn" id="mute"></button><button class="btn" id="exp">Export save</button><button class="btn" id="imp">Import save</button><button class="btn red" id="reset">Reset progress</button></div>
+  <div class="acts" style="justify-content:flex-start"><button class="btn" id="mute"></button><button class="btn" id="syncNow">Sync now</button><button class="btn" id="exp">Export save</button><button class="btn" id="imp">Import save</button><button class="btn red" id="reset">Reset progress</button></div>
  </section>
 </main>
 
@@ -129,7 +130,7 @@ td{padding:14px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}tr.
  <div class="chips" id="chips"></div><div id="ssRes" style="color:var(--green);min-height:22px"></div>
  <div class="acts" style="flex-direction:column"><button class="btn gold" id="ssAll"></button><button class="btn gold" id="ssKeep"></button><button class="btn" data-close>Close</button></div></div></div>
 
-<div class="ov" id="nameM"><div class="box"><h2 id="nT">Welcome to Case Gamble</h2><div class="hdr" style="margin-bottom:20px">Choose a leaderboard name</div>
+<div class="ov" id="nameM"><div class="box"><h2 id="nT">Welcome to Case Open</h2><div class="hdr" style="margin-bottom:20px">Choose a leaderboard name</div>
  <input id="nIn" maxlength="20" placeholder="Your name…" autocomplete="off" style="width:100%;text-align:center" aria-label="Username"><div class="err" id="nErr"></div>
  <div class="acts"><button class="btn" id="nCancel">Cancel</button><button class="btn green" id="nOk">Save</button></div></div></div>
 
@@ -371,7 +372,7 @@ $('ssBtn').onclick = async () => {
 /* ---------- Username ---------- */
 const clean = raw => { const v = String(raw).replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E]/g, '').trim().replace(/\s+/g, ' '); return v.length >= 2 && v.length <= 20 ? v : null; };
 function askName(first) {
-  $('nT').textContent = first ? 'Welcome to Case Gamble' : 'Change username'; $('nCancel').style.display = first ? 'none' : ''; $('nIn').value = S.name || ''; $('nErr').textContent = ''; open('nameM'); $('nIn').focus();
+  $('nT').textContent = first ? 'Welcome to Case Open' : 'Change username'; $('nCancel').style.display = first ? 'none' : ''; $('nIn').value = S.name || ''; $('nErr').textContent = ''; open('nameM'); $('nIn').focus();
 }
 $('nOk').onclick = () => { const v = clean($('nIn').value); if (!v) { $('nErr').textContent = 'Use 2 to 20 characters.'; return; } S.name = v; close('nameM'); save(); };
 $('nIn').onkeydown = e => { if (e.key === 'Enter') $('nOk').click(); };
@@ -380,14 +381,15 @@ $('nCancel').onclick = () => close('nameM'); $('profile').onclick = () => askNam
 /* ---------- Supabase + leaderboard ---------- */
 async function sb(path, method = 'GET', body, jwt) {
   const res = await fetch(CFG.url + '/rest/v1/' + path, { method, headers: Object.assign({ apikey: CFG.key, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, jwt ? { Authorization: 'Bearer ' + jwt } : {}), body: body ? JSON.stringify(body) : undefined });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  const t = await res.text(); return t ? JSON.parse(t) : null;
+  const t = await res.text();
+  if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + t.slice(0, 220));
+  return t ? JSON.parse(t) : null;
 }
 // Anonymous Supabase auth: gives each browser a signed identity so row-level security can protect rows.
 let auth = null; try { auth = JSON.parse(localStorage.getItem('casegamble.auth')); } catch (e) {}
 async function authPost(path, body) {
   const r = await fetch(CFG.url + '/auth/v1/' + path, { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error('auth HTTP ' + r.status); return r.json();
+  if (!r.ok) throw new Error('auth HTTP ' + r.status + ' ' + (await r.text()).slice(0, 220)); return r.json();
 }
 async function token() {
   const now = Date.now() / 1000;
@@ -399,6 +401,7 @@ async function token() {
   try { localStorage.setItem('casegamble.auth', JSON.stringify(auth)); } catch (e) {}
   return auth.jwt;
 }
+let syncMsg = 'Not synced yet.';
 let syncT; const scheduleSync = () => { clearTimeout(syncT); syncT = setTimeout(sync, 2000); };
 async function sync() {
   if (!S.name) return;
@@ -410,7 +413,8 @@ async function sync() {
       S.reg = true; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
     }
     await sb('players?on_conflict=id', 'POST', { id: S.id, username: S.name, balance: S.bal / 100, cases_opened: S.opened, best_item: S.best && S.best.name, best_item_rarity: S.best && S.best.rarity, updated_at: new Date().toISOString() }, t);
-  } catch (e) { console.warn('Sync failed', e); }
+    syncMsg = 'Leaderboard sync OK at ' + new Date().toLocaleTimeString() + '.';
+  } catch (e) { syncMsg = 'Leaderboard sync failed: ' + e.message; console.warn('Sync failed', e); }
 }
 let lbMode = 'balance', lbData = [];
 async function loadLb() {
@@ -428,6 +432,7 @@ $('lbRefresh').onclick = loadLb; $('lbSearch').oninput = drawLb;
 
 /* ---------- Tabs, stats, reset ---------- */
 function renderStats() {
+  $('syncMsg').textContent = syncMsg;
   const worth = S.inv.reduce((t, i) => t + sellOf(i), 0);
   $('stats').innerHTML = [['Cases opened', S.opened], ['Items owned', S.inv.length], ['Inventory value', '$ ' + money(worth)], ['Best drop', S.best ? esc(S.best.name) : '—']].map(([a, b]) => `<div>${a}<b>${b}</b></div>`).join('');
 }
@@ -437,6 +442,7 @@ $('nav').onclick = e => {
   document.querySelectorAll('.tab').forEach(s => s.classList.toggle('on', s.id === t));
   if (t === 'lb') loadLb(); if (t === 'info') renderStats();
 };
+$('syncNow').onclick = async () => { syncMsg = 'Syncing…'; renderStats(); await sync(); renderStats(); };
 $('reset').onclick = async () => { if (await ask('Reset all progress?', 'Your inventory, balance and stats will be erased. Your leaderboard entry will be replaced with a new player.', 'Reset')) { try { localStorage.clear(); } catch (e) {} S = fresh(); save(); renderBal(); renderInv(); renderSSBtn(); renderStats(); askName(true); } };
 
 /* ---------- Sound, export, import ---------- */
