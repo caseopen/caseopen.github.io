@@ -406,8 +406,8 @@ let syncT; const scheduleSync = () => { clearTimeout(syncT); syncT = setTimeout(
 async function sync() {
   if (!S.name) return;
   try {
-    const t = await token();
-    if (S.id !== auth.uid) { S.id = auth.uid; S.reg = false; }
+    let t; // signed-in identity if anonymous auth is enabled, otherwise fall back to the publishable key
+    try { t = await token(); if (S.id !== auth.uid) { S.id = auth.uid; S.reg = false; } } catch (e) { t = undefined; }
     if (!S.reg) { // the server starts every account at zero; real progress then catches up under its limits
       try { await sb('players', 'POST', { id: S.id, username: S.name, balance: 0.2, cases_opened: 0 }, t); } catch (e) { if (!/409/.test(e.message)) throw e; }
       S.reg = true; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
