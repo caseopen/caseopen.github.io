@@ -82,6 +82,7 @@ td{padding:14px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}tr.
 .you{font-size:10px;border:1px solid var(--blue);color:var(--blue);padding:1px 7px;margin-left:8px;border-radius:2px}
 .tabs{display:flex;border-bottom:1px solid var(--line);margin:16px 0}.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:12px 24px;color:var(--dim);letter-spacing:1.5px;text-transform:uppercase}.tabs .on{color:var(--blue);border-color:var(--blue)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0}.chip{padding:6px 14px;font-size:11px;letter-spacing:1px;background:none;border:1px solid var(--line);color:var(--c,#fff);text-transform:uppercase}.chip.on{border-color:var(--c,#fff);background:rgba(255,255,255,.1)}
+#nameM input{width:100%;display:block;margin-bottom:10px;text-align:center}
 #toast{position:fixed;top:70px;right:20px;z-index:99;background:#14120f;border:1px solid rgba(240,192,64,.5);color:var(--gold);padding:10px 18px;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none}#toast.on{opacity:1;transform:none}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:20px 0}.stats div{border:1px solid var(--line);padding:16px;background:rgba(255,255,255,.04)}.stats b{display:block;font-size:24px;color:var(--gold);margin-top:6px}
 .note{color:var(--dim);font-weight:400;line-height:1.6;max-width:70ch}.err{color:var(--red);min-height:20px;margin:10px 0;font-size:13px}
@@ -140,10 +141,12 @@ td{padding:14px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}tr.
  <div class="chips" id="chips"></div><div id="ssRes" style="color:var(--green);min-height:22px"></div>
  <div class="acts" style="flex-direction:column"><button class="btn gold" id="ssAll"></button><button class="btn gold" id="ssKeep"></button><button class="btn" data-close>Close</button></div></div></div>
 
-<div class="ov" id="nameM"><div class="box"><h2 id="nT">Welcome to Case Open</h2><div class="hdr" style="margin-bottom:20px">Choose a leaderboard name</div>
- <input id="nIn" maxlength="20" placeholder="Your name…" autocomplete="off" style="width:100%;text-align:center" aria-label="Username"><div class="err" id="nErr"></div>
- <div class="acts"><button class="btn" id="nCancel">Cancel</button><button class="btn green" id="nOk">Save</button></div></div></div>
-
+<div class="ov" id="nameM"><div class="box"><h2>Case Open</h2><div class="hdr" style="margin-bottom:6px">Log in or create an account</div>
+ <div class="tabs" id="aTabs" style="justify-content:center"><button class="on" data-a="login">Log in</button><button data-a="signup">Sign up</button></div>
+ <input id="aUser" maxlength="20" placeholder="Username" autocomplete="username" aria-label="Username">
+ <input id="aPass" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password">
+ <input id="aPass2" type="password" placeholder="Repeat password" autocomplete="new-password" aria-label="Repeat password" style="display:none">
+ <div class="err" id="nErr"></div><div class="acts"><button class="btn green" id="nOk">Log in</button></div></div></div>
 <div class="ov" id="dlg"><div class="box"><h2 id="dT"></h2><p id="dB" class="note" style="margin:0 auto"></p><div class="acts"><button class="btn" id="dNo">Cancel</button><button class="btn gold" id="dOk">OK</button></div></div></div>
 <div id="toast" role="status"></div>
 
@@ -210,7 +213,7 @@ function load() {
   return s;
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} renderBal(); scheduleSync(); }
-const renderBal = () => $('bal').textContent = money(S.bal) + ' $';
+const renderBal = () => { $('bal').textContent = money(S.bal) + ' $'; $('profile').textContent = S.name || 'Log in'; };
 let toastT; function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1800); }
 let actx;
 function beep(f, d = .05, v = .06) {
@@ -387,70 +390,87 @@ $('ssBtn').onclick = async () => {
   ssR = 'all'; $('ssRes').textContent = ''; ssRefresh(); open('ss');
 };
 
-/* ---------- Username ---------- */
-const clean = raw => { const v = String(raw).replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E]/g, '').trim().replace(/\s+/g, ' '); return v.length >= 2 && v.length <= 20 ? v : null; };
-function askName(first) {
-  $('nT').textContent = first ? 'Welcome to Case Open' : 'Change username'; $('nCancel').style.display = first ? 'none' : ''; $('nIn').value = S.name || ''; $('nErr').textContent = ''; open('nameM'); $('nIn').focus();
-}
-$('nOk').onclick = () => { const v = clean($('nIn').value); if (!v) { $('nErr').textContent = 'Use 2 to 20 characters.'; return; } S.name = v; close('nameM'); save(); };
-$('nIn').onkeydown = e => { if (e.key === 'Enter') $('nOk').click(); };
-$('nCancel').onclick = () => close('nameM'); $('profile').onclick = () => askName(false);
-
 /* ---------- Supabase + leaderboard ---------- */
-async function sb(path, method = 'GET', body, jwt) {
-  const res = await fetch(CFG.url + '/rest/v1/' + path, { method, headers: Object.assign({ apikey: CFG.key, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, jwt ? { Authorization: 'Bearer ' + jwt } : {}), body: body ? JSON.stringify(body) : undefined });
+async function sb(path, method = 'GET', body) {
+  const res = await fetch(CFG.url + '/rest/v1/' + path, { method, headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const t = await res.text();
-  if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + t.slice(0, 220));
+  if (!res.ok) { let m; try { const j = JSON.parse(t); m = j.message || j.hint; } catch (e) {} throw new Error(m || 'HTTP ' + res.status + ' ' + t.slice(0, 160)); }
   return t ? JSON.parse(t) : null;
 }
-// Anonymous Supabase auth: gives each browser a signed identity so row-level security can protect rows.
-let auth = null; try { auth = JSON.parse(localStorage.getItem('casegamble.auth')); } catch (e) {}
-async function authPost(path, body) {
-  const r = await fetch(CFG.url + '/auth/v1/' + path, { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error('auth HTTP ' + r.status + ' ' + (await r.text()).slice(0, 220)); return r.json();
-}
-async function token() {
-  const now = Date.now() / 1000;
-  if (auth && auth.exp - 60 > now) return auth.jwt;
-  let d = null;
-  if (auth && auth.refresh) { try { d = await authPost('token?grant_type=refresh_token', { refresh_token: auth.refresh }); } catch (e) {} }
-  if (!d) d = await authPost('signup', {});
-  auth = { jwt: d.access_token, refresh: d.refresh_token, exp: d.expires_at || now + d.expires_in, uid: d.user.id };
-  try { localStorage.setItem('casegamble.auth', JSON.stringify(auth)); } catch (e) {}
-  return auth.jwt;
-}
+const rpc = (fn, args) => sb('rpc/' + fn, 'POST', args);
+let sess = null; try { sess = JSON.parse(localStorage.getItem('casegamble.session')); } catch (e) {}
+const setSess = v => { sess = v; try { v ? localStorage.setItem('casegamble.session', JSON.stringify(v)) : localStorage.removeItem('casegamble.session'); } catch (e) {} };
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const saveBlob = () => ({ inv: S.inv, ss: S.ss, seq: S.seq, claim: S.claim });
 let syncMsg = 'Not synced yet.';
 let syncT; const scheduleSync = () => { clearTimeout(syncT); syncT = setTimeout(sync, 2000); };
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+function applyServer(r) { // load everything from the account on the server
+  S.name = r.username; S.bal = Math.round((+r.balance || 0) * 100); S.opened = r.cases_opened || 0;
+  S.best = r.best_item ? { name: r.best_item, rarity: r.best_item_rarity } : null;
+  if (r.save && Array.isArray(r.save.inv)) { S.inv = r.save.inv; S.ss = !!r.save.ss; S.claim = r.save.claim || 0; S.seq = r.save.seq || S.inv.reduce((m, i) => Math.max(m, i.id), 0) + 1; }
+  S.srv = { bal: S.bal, name: S.name, opened: S.opened }; persist(); renderBal(); renderInv(); renderSSBtn(); renderStats();
+}
 // Two-way sync: edits made in the Supabase Table Editor (balance, username, cases) are pulled into the game;
-// everything else the game changes is pushed. If both changed the same field, the Supabase value wins.
+// everything else is pushed. If both sides changed the same field, the Supabase value wins.
 async function sync() {
-  if (!S.name || rolling) return;
+  if (!sess || rolling) return;
   try {
-    let t; // signed-in identity if anonymous auth is enabled, otherwise fall back to the publishable key
-    try { t = await token(); if (S.id !== auth.uid) { S.id = auth.uid; S.reg = false; S.srv = null; } } catch (e) { t = undefined; }
-    if (!S.reg) {
-      try { await sb('players', 'POST', { id: S.id, username: S.name, balance: 0.2, cases_opened: 0 }, t); } catch (e) { if (!/409/.test(e.message)) throw e; }
-      S.reg = true; persist();
-    }
-    const rows = await sb('players?select=username,balance,cases_opened&id=eq.' + encodeURIComponent(S.id), 'GET', null, t), row = rows && rows[0];
+    const r = await rpc('load_player', { p_token: sess.token });
     let pulled = false;
-    if (row && S.srv) {
-      const sBal = Math.round((+row.balance || 0) * 100);
+    if (S.srv) {
+      const sBal = Math.round((+r.balance || 0) * 100);
       if (sBal !== S.srv.bal) { S.bal = sBal; pulled = true; }
-      if (row.username && row.username !== S.srv.name) { S.name = row.username; pulled = true; }
-      if (row.cases_opened != null && row.cases_opened !== S.srv.opened) { S.opened = row.cases_opened; pulled = true; }
+      if (r.username && r.username !== S.srv.name) { S.name = r.username; pulled = true; }
+      if (r.cases_opened != null && r.cases_opened !== S.srv.opened) { S.opened = r.cases_opened; pulled = true; }
     }
-    await sb('players?on_conflict=id', 'POST', { id: S.id, username: S.name, balance: S.bal / 100, cases_opened: S.opened, best_item: S.best && S.best.name, best_item_rarity: S.best && S.best.rarity, updated_at: new Date().toISOString() }, t);
+    await rpc('save_player', { p_token: sess.token, p_balance: S.bal / 100, p_opened: S.opened, p_best: S.best && S.best.name, p_best_rarity: S.best && S.best.rarity, p_save: saveBlob() });
     S.srv = { bal: S.bal, name: S.name, opened: S.opened }; persist();
     if (pulled) { renderBal(); renderStats(); }
-    syncMsg = 'Leaderboard sync OK at ' + new Date().toLocaleTimeString() + (pulled ? ' (pulled changes from Supabase)' : '') + '. Balance $ ' + money(S.bal) + '.';
-  } catch (e) { syncMsg = 'Leaderboard sync failed: ' + e.message; console.warn('Sync failed', e); }
+    syncMsg = 'Synced at ' + new Date().toLocaleTimeString() + (pulled ? ' (pulled changes from Supabase)' : '') + '. Balance $ ' + money(S.bal) + '.';
+  } catch (e) {
+    if (/invalid session/i.test(e.message)) { setSess(null); showAuth(); }
+    syncMsg = 'Sync failed: ' + e.message; console.warn('Sync failed', e);
+  }
 }
+/* ---------- Accounts ---------- */
+let aMode = 'login';
+function setMode(m) {
+  aMode = m; document.querySelectorAll('#aTabs button').forEach(b => b.classList.toggle('on', b.dataset.a === m));
+  $('aPass2').style.display = m === 'signup' ? '' : 'none'; $('nOk').textContent = m === 'signup' ? 'Create account' : 'Log in';
+}
+function showAuth() { $('nErr').textContent = ''; setMode('login'); open('nameM'); $('aUser').focus(); }
+$('aTabs').onclick = e => { if (e.target.dataset.a) { setMode(e.target.dataset.a); $('nErr').textContent = ''; } };
+async function submitAuth() {
+  const u = $('aUser').value.trim(), p = $('aPass').value, err = $('nErr');
+  if (!/^[A-Za-z0-9_-]{3,20}$/.test(u)) { err.textContent = 'Username: 3-20 letters, numbers, _ or -.'; return; }
+  if (p.length < 6) { err.textContent = 'Password needs at least 6 characters.'; return; }
+  if (aMode === 'signup' && p !== $('aPass2').value) { err.textContent = 'Passwords do not match.'; return; }
+  err.textContent = ''; $('nOk').disabled = true;
+  try {
+    const r = aMode === 'signup'
+      ? await rpc('signup', { p_username: u, p_password: p, p_balance: S.bal / 100, p_opened: S.opened, p_best: S.best && S.best.name, p_best_rarity: S.best && S.best.rarity, p_save: saveBlob() }) // keeps this browser's current progress
+      : await rpc('login', { p_username: u, p_password: p });
+    setSess({ token: r.token, id: r.id });
+    const row = await rpc('load_player', { p_token: r.token });
+    if (S.id !== r.id) { S = fresh(); S.id = r.id; }
+    applyServer(row);
+    $('aPass').value = ''; $('aPass2').value = ''; close('nameM'); toast('Signed in as ' + S.name);
+  } catch (e) { err.textContent = e.message; }
+  $('nOk').disabled = false;
+}
+$('nOk').onclick = submitAuth;
+['aUser', 'aPass', 'aPass2'].forEach(id => $(id).onkeydown = e => { if (e.key === 'Enter') submitAuth(); });
+$('profile').onclick = async () => {
+  if (!sess) return showAuth();
+  if (!(await ask('Account', 'Signed in as ' + S.name + '. Log out?', 'Log out'))) return;
+  try { await sync(); await rpc('logout', { p_token: sess.token }); } catch (e) {}
+  setSess(null); try { localStorage.removeItem(KEY); } catch (e) {}
+  S = fresh(); renderBal(); renderInv(); renderSSBtn(); renderStats(); showAuth();
+};
 let lbMode = 'balance', lbData = [];
 async function loadLb() {
   $('lbWrap').innerHTML = '<div class="empty">Loading…</div>';
-  try { lbData = await sb(`players?select=*&order=${lbMode}.desc&limit=50`) || []; drawLb(); }
+  try { lbData = await sb(`players?select=id,username,balance,cases_opened,best_item,best_item_rarity&order=${lbMode}.desc&limit=50`) || []; drawLb(); }
   catch (e) { $('lbWrap').innerHTML = '<div class="empty">Could not load the leaderboard. Check your connection and refresh.</div>'; }
 }
 function drawLb() {
@@ -458,7 +478,7 @@ function drawLb() {
   if (!rows.length) { $('lbWrap').innerHTML = '<div class="empty">No players found.</div>'; return; }
   $('lbWrap').innerHTML = `<table><thead><tr><th>#</th><th>Player</th><th>${lbMode === 'balance' ? 'Balance' : 'Cases opened'}</th><th>Best item</th></tr></thead><tbody>${rows.map(({ r, rank }) => `<tr class="${r.id === S.id ? 'me' : ''}"><td>${['🥇','🥈','🥉'][rank-1] || rank}</td><td>${esc(r.username || 'Anonymous')}${r.id === S.id ? '<span class="you">YOU</span>' : ''}</td><td style="color:var(--gold)">${lbMode === 'balance' ? '$ ' + (parseFloat(r.balance) || 0).toFixed(2) : r.cases_opened || 0}</td><td style="color:${RAR[r.best_item_rarity] ? col(r.best_item_rarity) : 'var(--dim)'}">${r.best_item ? esc(r.best_item) : '—'}</td></tr>`).join('')}</tbody></table>`;
 }
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.remove('on')); b.classList.add('on'); lbMode = b.dataset.m; loadLb(); });
+document.querySelectorAll('#lb .tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#lb .tabs button').forEach(x => x.classList.remove('on')); b.classList.add('on'); lbMode = b.dataset.m; loadLb(); });
 $('lbRefresh').onclick = loadLb; $('lbSearch').oninput = drawLb;
 
 /* ---------- Tabs, stats, reset ---------- */
@@ -474,7 +494,7 @@ $('nav').onclick = e => {
   if (t === 'lb') loadLb(); if (t === 'info') renderStats();
 };
 $('syncNow').onclick = async () => { syncMsg = 'Syncing…'; renderStats(); await sync(); renderStats(); };
-$('reset').onclick = async () => { if (await ask('Reset all progress?', 'Your inventory, balance and stats will be erased. Your leaderboard entry will be replaced with a new player.', 'Reset')) { try { localStorage.clear(); } catch (e) {} S = fresh(); save(); renderBal(); renderInv(); renderSSBtn(); renderStats(); askName(true); } };
+$('reset').onclick = async () => { if (await ask('Reset all progress?', 'Your inventory, balance and stats will be erased. You stay logged in.', 'Reset')) { const keep = { id: S.id, name: S.name }; S = Object.assign(fresh(), keep); save(); renderInv(); renderSSBtn(); renderStats(); } };
 
 /* ---------- Sound, export, import ---------- */
 const renderMute = () => $('mute').textContent = 'Sound: ' + (S.mute ? 'off' : 'on');
@@ -488,17 +508,19 @@ $('imp').onclick = () => {
   try {
     const v = JSON.parse(txt);
     if (!v || typeof v.id !== 'string' || !Array.isArray(v.inv) || !Number.isFinite(v.bal)) throw 0;
-    S = Object.assign(fresh(), v); save(); renderBal(); renderInv(); renderSSBtn(); renderStats(); renderMute(); toast('Save imported');
+    S = Object.assign(fresh(), v, { id: sess ? sess.id : v.id, name: S.name, srv: null }); save(); renderBal(); renderInv(); renderSSBtn(); renderStats(); renderMute(); toast('Save imported');
   } catch (e) { toast('That save is not valid'); }
 };
 
 /* ---------- Boot ---------- */
 (async function boot() {
-  renderBal(); renderStore(); renderInv(); renderSSBtn(); renderMute(); setInterval(tickCd, 100); tickCd(); setInterval(sync, 10000); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
-  if (!S.name) { askName(true); return; }
-  // Only adopt server data on a brand-new device; never overwrite local progress.
-  if (S.opened === 0 && !S.inv.length) {
-    try { const r = await sb('players?select=*&id=eq.' + encodeURIComponent(S.id)); if (r && r[0]) { S.bal = Math.round((parseFloat(r[0].balance) || 0) * 100); S.opened = r[0].cases_opened || 0; if (r[0].best_item) S.best = { name: r[0].best_item, rarity: r[0].best_item_rarity }; save(); } } catch (e) {}
+  renderBal(); renderStore(); renderInv(); renderSSBtn(); renderMute(); setInterval(tickCd, 100); tickCd();
+  setInterval(sync, 10000); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+  if (!sess) { showAuth(); return; }
+  if (S.id !== sess.id) { // logged in on a new browser: load the account from the server
+    try { const row = await rpc('load_player', { p_token: sess.token }); S = fresh(); S.id = sess.id; applyServer(row); }
+    catch (e) { if (/invalid session/i.test(e.message)) { setSess(null); showAuth(); } else toast('Offline: ' + e.message); }
+    return;
   }
   sync();
 })();
