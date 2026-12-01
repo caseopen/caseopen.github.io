@@ -82,6 +82,8 @@ td{padding:14px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}tr.
 .you{font-size:10px;border:1px solid var(--blue);color:var(--blue);padding:1px 7px;margin-left:8px;border-radius:2px}
 .tabs{display:flex;border-bottom:1px solid var(--line);margin:16px 0}.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:12px 24px;color:var(--dim);letter-spacing:1.5px;text-transform:uppercase}.tabs .on{color:var(--blue);border-color:var(--blue)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0}.chip{padding:6px 14px;font-size:11px;letter-spacing:1px;background:none;border:1px solid var(--line);color:var(--c,#fff);text-transform:uppercase}.chip.on{border-color:var(--c,#fff);background:rgba(255,255,255,.1)}
+.sm{transform:scale(.65);margin:-52px 0}
+.up{width:260px;border:1px solid var(--line);background:#1e1e1e;padding:16px;text-align:left;display:flex;flex-direction:column;gap:10px}.up p{font-weight:400;color:var(--dim);font-size:13px;line-height:1.4}
 #nameM input{width:100%;display:block;margin-bottom:10px;text-align:center}
 #toast{position:fixed;top:70px;right:20px;z-index:99;background:#14120f;border:1px solid rgba(240,192,64,.5);color:var(--gold);padding:10px 18px;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none}#toast.on{opacity:1;transform:none}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:20px 0}.stats div{border:1px solid var(--line);padding:16px;background:rgba(255,255,255,.04)}.stats b{display:block;font-size:24px;color:var(--gold);margin-top:6px}
@@ -96,14 +98,22 @@ td{padding:14px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}tr.
   <div class="row"><div class="bal" id="bal">0.20 $</div><button class="btn" id="profile" aria-label="Change username">Profile</button></div>
 </header>
 <nav id="nav">
-  <button class="on" data-t="inv">Inventory</button><button data-t="store">Store</button><button data-t="lb">Leaderboard</button><button data-t="news">News</button><button data-t="info">Info</button>
+  <button class="on" data-t="inv">Inventory</button><button data-t="store">Store</button><button data-t="tu">Trade up</button><button data-t="lb">Leaderboard</button><button data-t="news">News</button><button data-t="info">Info</button>
 </nav>
 <main>
  <section class="tab on" id="inv">
   <div class="bar"><span id="invCount"></span><select id="sort" aria-label="Sort inventory"><option value="new">Newest</option><option value="hi">Rarity (high to low)</option><option value="lo">Rarity (low to high)</option></select></div>
   <div class="grid" id="grid"></div>
  </section>
- <section class="tab" id="store"><div class="stores" id="stores"></div></section>
+ <section class="tab" id="store"><div class="stores" id="stores"></div><h2 style="margin:40px 0 14px;text-align:center">Upgrades</h2><div class="stores" id="ups"></div></section>
+ <section class="tab" id="tu">
+  <div class="bar"><div><h2 style="color:var(--txt)">Trade up</h2><span class="note">Trade skins of one rarity for a better one. Skins from different cases can be mixed: the result comes from a case with odds matching how many skins you put in from it.</span></div></div>
+  <div class="chips" id="tuTiers"></div>
+  <div class="hdr" id="tuInfo"></div><div id="tuOdds" style="color:var(--gold);margin:8px 0"></div>
+  <div class="grid" id="tuSlots" style="margin-top:14px"></div>
+  <div class="acts" style="justify-content:flex-start;margin:0 0 24px"><button class="btn green" id="tuGo">Trade up</button><button class="btn" id="tuFill">Auto-fill</button><button class="btn" id="tuClear">Clear</button></div>
+  <div class="hdr" style="margin-bottom:14px">Your skins</div><div class="grid" id="tuInv"></div>
+ </section>
  <section class="tab" id="lb">
   <div class="bar"><div><h2 style="color:var(--txt)">Leaderboard</h2>Top 50 players</div><button class="btn" id="lbRefresh">Refresh</button></div>
   <input id="lbSearch" placeholder="Search player…" maxlength="30" style="width:100%" aria-label="Search player">
@@ -132,7 +142,7 @@ td{padding:14px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}tr.
 <div class="ov" id="details"><div class="box wide"><div class="row" style="gap:24px;flex-wrap:wrap"><div class="big" style="width:150px;height:150px;margin:0" id="dImg"></div><div><h2 id="dN"></h2><div style="color:var(--green);font-size:24px;margin-bottom:12px">Free</div><button class="btn green" id="dGet">Get case</button></div></div>
  <div class="hdr" style="margin:24px 0 4px">Case contents and odds</div><div id="dBody"></div><div class="acts"><button class="btn" data-close>Close</button></div></div></div>
 
-<div class="ov" id="roll"><div style="width:100%;display:flex;flex-direction:column;align-items:center"><div class="vp"><div class="track" id="track"></div><div class="ring"></div><div class="lens"><div class="zoom"><div class="track" id="track2"></div></div></div><div class="sel"></div></div><button class="btn" id="skip">Skip</button></div></div>
+<div class="ov" id="roll"><div style="width:100%;display:flex;flex-direction:column;align-items:center"><div id="rows" style="width:100%"></div><button class="btn" id="skip">Skip</button></div></div>
 
 <div class="ov" id="reveal"><div class="box"><div class="hdr" id="wR"></div><h2 id="wN" style="font-size:34px"></h2><div class="rar" id="wBar"></div><div class="big" id="wImg" style="height:260px"></div><div id="wHint" style="color:var(--gold);min-height:22px"></div>
  <div class="acts"><button class="btn" id="wKeep">Keep</button><button class="btn gold" id="wSell">Sell</button><button class="btn green" id="wAgain">Open another</button></div></div></div>
@@ -196,7 +206,7 @@ const imgTag = (src, alt, extra='') => `<img src="${esc(src)}" alt="${esc(alt)}"
 /* ---------- State ---------- */
 const KEY = 'casegamble.v2';
 let S = load();
-function fresh() { return { id: 'p_' + Math.random().toString(36).slice(2,14) + Date.now().toString(36), name: null, bal: CFG.startCents, opened: 0, best: null, inv: [], ss: false, sort: 'new', seq: 1, claim: 0, mute: false }; }
+function fresh() { return { id: 'p_' + Math.random().toString(36).slice(2,14) + Date.now().toString(36), name: null, bal: CFG.startCents, opened: 0, best: null, inv: [], ss: false, sort: 'new', seq: 1, claim: 0, mute: false, fast: false, multi: false }; }
 function load() {
   try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.id) return Object.assign(fresh(), v); } catch (e) {}
   const s = fresh();
@@ -269,7 +279,8 @@ function inspect(gr) {
   const add = (txt, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = txt; b.onclick = fn; a.appendChild(b); };
   add('Close', '', () => close('modal'));
   if (isCase) {
-    add('Unlock case', 'green', () => { close('modal'); setTimeout(() => openCase(gr.items[0].id), 200); });
+    add('Unlock case', 'green', () => { close('modal'); setTimeout(() => openCases([gr.items[0].id]), 200); });
+    if (S.multi && n > 1) add('Open ' + Math.min(3, n) + ' at once', 'green', () => { close('modal'); setTimeout(() => openCases(gr.items.slice(0, 3).map(i => i.id)), 200); });
     add('Delete one', 'red', async () => { if (await ask('Delete case?', 'This cannot be undone.', 'Delete')) { removeIds([gr.items[0].id]); save(); renderInv(); close('modal'); } });
   } else if (v > 0) {
     add(`Sell one $ ${money(v)}`, 'gold', () => sellIds([gr.items[0].id], it.name));
@@ -296,16 +307,16 @@ function renderStore() {
     $('stores').appendChild(el);
   });
 }
-const CLAIM_CD = 10000;
+const cdMs = () => S.fast ? 5000 : 10000;
 function tickCd() {
-  const left = S.claim + CLAIM_CD - Date.now();
+  const left = S.claim + cdMs() - Date.now();
   document.querySelectorAll('.case').forEach(c => {
     c.classList.toggle('cool', left > 0);
-    if (left > 0) { c.style.setProperty('--p', (left / CLAIM_CD * 100) + '%'); c.querySelector('.cdt').textContent = Math.ceil(left / 1000) + ' sec'; }
+    if (left > 0) { c.style.setProperty('--p', (left / cdMs() * 100) + '%'); c.querySelector('.cdt').textContent = Math.ceil(left / 1000) + ' sec'; }
   });
 }
 function claim(id) {
-  const w = S.claim + CLAIM_CD - Date.now();
+  const w = S.claim + cdMs() - Date.now();
   if (w > 0) { toast('Next free case in ' + Math.ceil(w / 1000) + 's'); return false; }
   S.claim = Date.now(); addCase(id); toast('Added ' + CASES[id].name); return true;
 }
@@ -322,47 +333,120 @@ function showDetails(id) {
 /* ---------- Opening ---------- */
 const pick = pool => { let r = Math.random() * pool.reduce((t, i) => t + i.odds, 0); for (const i of pool) { r -= i.odds; if (r <= 0) return i; } return pool[0]; };
 let rolling = false, lastCaseId = null;
-function openCase(invId) {
+const csOf = i => CASES[i.cs] ? i.cs : Object.keys(CASES)[0]; // skins remember which case they came from
+const trackBest = w => { if (!S.best || RAR[w.rarity].rank > RAR[S.best.rarity].rank) S.best = { name: w.name, rarity: w.rarity }; };
+const ROW = '<div class="vp"><div class="track"></div><div class="ring"></div><div class="lens"><div class="zoom"><div class="track"></div></div></div><div class="sel"></div></div>';
+function openCases(ids) {
   if (rolling) return;
-  const c = S.inv.find(i => i.id === invId && i.type === 'case'); if (!c) return;
-  const def = CASES[c.caseId], win = pick(def.pool), fill = def.pool.filter(i => !i.glove);
-  // commit the result first so refreshing mid-animation can't undo it
-  removeIds([invId]);
-  const prize = { id: S.seq++, type: 'skin', name: win.name, file: win.file, rarity: win.rarity }; S.inv.push(prize);
-  S.opened++; lastCaseId = c.caseId;
-  if (!S.best || RAR[win.rarity].rank > RAR[S.best.rarity].rank) S.best = { name: win.name, rarity: win.rarity };
-  save(); renderInv();
-  rolling = true;
-  const W = 156, N = 60, WIN = 45, track = $('track'), track2 = $('track2'), both = [track, track2];
-  track.innerHTML = '';
-  for (let i = 0; i < N; i++) {
-    const it = i === WIN ? win : pick(fill), el = document.createElement('div');
-    el.className = 'ri'; el.style.setProperty('--rc', col(it.rarity));
-    el.innerHTML = `${i === WIN && win.glove ? imgTag(CFG.img + 'gold.webp', 'Rare special item') : imgTag(CFG.img + 'weapons/skins/' + it.file, it.name)}<span>${esc(it.glove ? '★ Rare special item' : it.name)}</span>`;
-    track.appendChild(el);
-  }
-  track2.innerHTML = track.innerHTML;
+  const picks = [];
+  ids.forEach(id => { // commit results first so refreshing mid-spin can't cancel a drop
+    const c = S.inv.find(i => i.id === id && i.type === 'case'); if (!c) return;
+    const def = CASES[c.caseId], win = pick(def.pool); removeIds([id]);
+    const prize = { id: S.seq++, type: 'skin', name: win.name, file: win.file, rarity: win.rarity, cs: c.caseId };
+    S.inv.push(prize); S.opened++; lastCaseId = c.caseId; trackBest(win);
+    picks.push({ prize, win, fill: def.pool.filter(i => !i.glove) });
+  });
+  if (!picks.length) return;
+  save(); renderInv(); rolling = true;
+  const W = 156, N = 60, WIN = 45, rows = $('rows'), multi = picks.length > 1;
+  rows.innerHTML = '';
+  const tracks = picks.map(p => {
+    rows.insertAdjacentHTML('beforeend', ROW);
+    const row = rows.lastElementChild; row.classList.toggle('sm', multi);
+    const [t1, t2] = row.querySelectorAll('.track');
+    for (let i = 0; i < N; i++) {
+      const it = i === WIN ? p.win : pick(p.fill), el = document.createElement('div');
+      el.className = 'ri'; el.style.setProperty('--rc', col(it.rarity));
+      el.innerHTML = i === WIN && p.win.glove ? imgTag(CFG.img + 'gold.webp', 'Rare special item') : imgTag(CFG.img + 'weapons/skins/' + it.file, it.name);
+      t1.appendChild(el);
+    }
+    t2.innerHTML = t1.innerHTML; return [t1, t2];
+  });
   open('roll');
-  const half = $('roll').clientWidth / 2, target = half - (WIN * W + 75 + (Math.random() - .5) * 80);
-  both.forEach(t => { t.style.transition = 'none'; t.style.transform = `translateX(${half - 75}px)`; }); track.getBoundingClientRect();
+  const half = $('roll').clientWidth / 2, tg = tracks.map(() => half - (WIN * W + 75 + (Math.random() - .5) * 80));
+  tracks.forEach(pair => pair.forEach(t => { t.style.transition = 'none'; t.style.transform = `translateX(${half - 75}px)`; }));
+  rows.getBoundingClientRect();
   let done = false;
   for (let k = 1; k < 40; k++) setTimeout(() => { if (!done) beep(520 + (k % 2) * 60, .03); }, 6000 * Math.pow(k / 40, 2));
-  const end = () => { if (done) return; done = true; rolling = false; close('roll'); showReveal(prize, win); };
-  requestAnimationFrame(() => both.forEach(t => { t.style.transition = 'transform 6s cubic-bezier(.15,0,.1,1)'; t.style.transform = `translateX(${target}px)`; }));
-  track.ontransitionend = end; $('skip').onclick = end; setTimeout(end, 6600);
+  const end = () => { if (done) return; done = true; rolling = false; close('roll'); showReveal(picks.map(p => p.prize), picks.map(p => p.win)); };
+  requestAnimationFrame(() => tracks.forEach((pair, i) => pair.forEach(t => { t.style.transition = 'transform 6s cubic-bezier(.15,0,.1,1)'; t.style.transform = `translateX(${tg[i]}px)`; })));
+  tracks[0][0].ontransitionend = end; $('skip').onclick = end; setTimeout(end, 6600);
 }
-function showReveal(prize, def) {
-  const v = sellOf(prize);
-  $('wR').textContent = (def.glove ? '★ ' : '') + RAR[prize.rarity].n + (def.glove ? ' ★' : ''); $('wN').textContent = prize.name; $('wBar').style.background = col(prize.rarity);
-  $('wImg').innerHTML = imgTag(CFG.img + 'weapons/skins/' + prize.file, prize.name);
-  $('wHint').textContent = v ? 'Sell value: $ ' + money(v) : '';
-  const sell = $('wSell'); sell.style.display = v ? '' : 'none'; sell.textContent = 'Sell $ ' + money(v);
-  const more = S.inv.find(i => i.type === 'case' && i.caseId === lastCaseId); $('wAgain').style.display = more ? '' : 'none';
+function showReveal(prizes, defs) {
+  const multi = prizes.length > 1, v = prizes.reduce((t, p) => t + sellOf(p), 0), gl = defs.some(d => d.glove);
+  const top = prizes.reduce((a, b) => RAR[b.rarity].rank > RAR[a.rarity].rank ? b : a);
+  $('wR').textContent = multi ? prizes.length + ' drops' : (gl ? '★ ' : '') + RAR[top.rarity].n + (gl ? ' ★' : '');
+  $('wN').textContent = multi ? prizes.map(p => p.name).join(', ') : top.name; $('wN').style.fontSize = multi ? '15px' : '34px';
+  $('wBar').style.background = col(top.rarity);
+  $('wImg').innerHTML = prizes.map(p => imgTag(imgOf(p), p.name, `style="max-width:${multi ? 32 : 90}%;max-height:90%"`)).join('');
+  $('wHint').textContent = v ? (multi ? 'Total sell value: $ ' : 'Sell value: $ ') + money(v) : '';
+  const sell = $('wSell'); sell.style.display = v ? '' : 'none'; sell.textContent = (multi ? 'Sell all $ ' : 'Sell $ ') + money(v);
+  const left = () => lastCaseId ? S.inv.filter(i => i.type === 'case' && i.caseId === lastCaseId) : []; $('wAgain').style.display = left().length ? '' : 'none';
   $('wKeep').onclick = () => close('reveal');
-  sell.onclick = () => { removeIds([prize.id]); S.bal += v; save(); renderInv(); close('reveal'); toast('+' + money(v) + ' $'); };
-  $('wAgain').onclick = () => { close('reveal'); openCase(more.id); };
-  beep(260 + RAR[prize.rarity].rank * 130, .35, .09); if (RAR[prize.rarity].rank >= 4) setTimeout(() => beep(900, .4, .08), 160);
+  sell.onclick = () => { removeIds(prizes.map(p => p.id)); S.bal += v; save(); renderInv(); close('reveal'); toast('+' + money(v) + ' $'); };
+  $('wAgain').onclick = () => { close('reveal'); openCases(left().slice(0, S.multi ? 3 : 1).map(i => i.id)); };
+  beep(260 + RAR[top.rarity].rank * 130, .35, .09); if (RAR[top.rarity].rank >= 4) setTimeout(() => beep(900, .4, .08), 160);
   open('reveal'); $('wKeep').focus();
+}
+
+/* ---------- Trade up ---------- */
+const TU = { 'mil-spec': [10, 'restricted'], restricted: [10, 'classified'], classified: [10, 'covert'], covert: [5, 'extraordinary'] };
+let tuTier = 'mil-spec', tuSel = [];
+// a case only counts if it has something at the next rarity (e.g. a knives-only case gives no gloves)
+const tuWeights = (items, next) => { const w = {}; items.forEach(i => { const c = csOf(i); if (CASES[c].pool.some(p => p.rarity === next)) w[c] = (w[c] || 0) + 1; }); return w; };
+function mkCard(it, n, fn) {
+  const [w, ...rest] = it.name.split(' | '), b = document.createElement('button');
+  b.className = 'card'; b.style.setProperty('--rc', col(it.rarity));
+  b.innerHTML = imgTag(imgOf(it), it.name) + (n > 1 ? `<span class="cnt">×${n}</span>` : '') + `<div class="nm">${esc(w)}${rest.length ? `<i>${esc(rest.join(' | '))}</i>` : ''}</div>`;
+  b.onclick = fn; return b;
+}
+function renderTU() {
+  const [need, next] = TU[tuTier];
+  $('tuTiers').innerHTML = Object.keys(TU).map(r => `<button class="chip${r === tuTier ? ' on' : ''}" data-r="${r}" style="--c:${col(r)}">${RAR[r].n} ×${TU[r][0]} → ${RAR[TU[r][1]].n}</button>`).join('');
+  tuSel = tuSel.filter(id => S.inv.some(i => i.id === id));
+  const items = tuSel.map(id => S.inv.find(i => i.id === id)), w = tuWeights(items, next), tot = Object.values(w).reduce((a, b) => a + b, 0);
+  $('tuInfo').textContent = `${items.length} / ${need} selected`;
+  $('tuOdds').textContent = tot ? 'Result comes from: ' + Object.entries(w).map(([c, n]) => `${CASES[c].name} ${(n / tot * 100).toFixed(0)}%`).join(' · ') : 'Pick skins below to see your odds.';
+  $('tuGo').disabled = !(items.length === need && tot);
+  const slots = $('tuSlots'); slots.innerHTML = '';
+  items.forEach(it => slots.appendChild(mkCard(it, 1, () => { tuSel = tuSel.filter(i => i !== it.id); renderTU(); })));
+  const g = new Map();
+  S.inv.filter(i => i.type === 'skin' && i.rarity === tuTier && !tuSel.includes(i.id)).forEach(i => { if (!g.has(i.name)) g.set(i.name, []); g.get(i.name).push(i); });
+  const inv = $('tuInv'); inv.innerHTML = g.size ? '' : `<div class="empty">No ${RAR[tuTier].n} skins yet.</div>`;
+  g.forEach(list => inv.appendChild(mkCard(list[0], list.length, () => { if (tuSel.length < need) { tuSel.push(list[0].id); renderTU(); } })));
+}
+$('tuTiers').onclick = e => { const r = e.target.dataset.r; if (r) { tuTier = r; tuSel = []; renderTU(); } };
+$('tuClear').onclick = () => { tuSel = []; renderTU(); };
+$('tuFill').onclick = () => { const need = TU[tuTier][0]; S.inv.filter(i => i.type === 'skin' && i.rarity === tuTier && !tuSel.includes(i.id)).slice(0, need - tuSel.length).forEach(i => tuSel.push(i.id)); renderTU(); };
+$('tuGo').onclick = () => {
+  const [need, next] = TU[tuTier], items = tuSel.map(id => S.inv.find(i => i.id === id)).filter(Boolean), w = tuWeights(items, next), keys = Object.keys(w);
+  if (items.length !== need || !keys.length) return renderTU();
+  let r = Math.random() * keys.reduce((t, k) => t + w[k], 0), cs = keys[0];
+  for (const k of keys) { r -= w[k]; if (r <= 0) { cs = k; break; } }
+  const outs = CASES[cs].pool.filter(p => p.rarity === next), win = outs[Math.floor(Math.random() * outs.length)];
+  removeIds(tuSel);
+  const prize = { id: S.seq++, type: 'skin', name: win.name, file: win.file, rarity: win.rarity, cs };
+  S.inv.push(prize); trackBest(win); tuSel = []; lastCaseId = null; save(); renderInv(); renderTU(); showReveal([prize], [win]);
+};
+
+/* ---------- Upgrades ---------- */
+const UPS = [
+  { k: 'fast', name: 'Fast claim', desc: 'Free case cooldown drops from 10 seconds to 5.', cost: 2500 },
+  { k: 'multi', name: 'Multi open', desc: 'Open up to 3 cases at once, stacked on screen.', cost: 7500 }
+];
+function renderUps() {
+  const box = $('ups'); box.innerHTML = '';
+  UPS.forEach(u => {
+    const el = document.createElement('div'), b = document.createElement('button');
+    el.className = 'up'; el.innerHTML = `<div>${u.name}</div><p>${u.desc}</p>`;
+    b.className = 'btn ' + (S[u.k] ? '' : 'gold'); b.disabled = !!S[u.k]; b.textContent = S[u.k] ? 'Owned' : 'Buy $ ' + money(u.cost);
+    b.onclick = async () => {
+      if (S.bal < u.cost) return toast('Need $ ' + money(u.cost));
+      if (!(await ask('Buy ' + u.name + '?', 'Costs $ ' + money(u.cost) + '.', 'Buy')) || S.bal < u.cost) return;
+      S.bal -= u.cost; S[u.k] = true; save(); renderUps(); toast(u.name + ' unlocked');
+    };
+    el.appendChild(b); box.appendChild(el);
+  });
 }
 
 /* ---------- Speed sell ---------- */
@@ -401,13 +485,13 @@ const rpc = (fn, args) => sb('rpc/' + fn, 'POST', args);
 let sess = null; try { sess = JSON.parse(localStorage.getItem('casegamble.session')); } catch (e) {}
 const setSess = v => { sess = v; try { v ? localStorage.setItem('casegamble.session', JSON.stringify(v)) : localStorage.removeItem('casegamble.session'); } catch (e) {} };
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-const saveBlob = () => ({ inv: S.inv, ss: S.ss, seq: S.seq, claim: S.claim });
+const saveBlob = () => ({ inv: S.inv, ss: S.ss, seq: S.seq, claim: S.claim, fast: S.fast, multi: S.multi });
 let syncMsg = 'Not synced yet.';
 let syncT; const scheduleSync = () => { clearTimeout(syncT); syncT = setTimeout(sync, 2000); };
 function applyServer(r) { // load everything from the account on the server
   S.name = r.username; S.bal = Math.round((+r.balance || 0) * 100); S.opened = r.cases_opened || 0;
   S.best = r.best_item ? { name: r.best_item, rarity: r.best_item_rarity } : null;
-  if (r.save && Array.isArray(r.save.inv)) { S.inv = r.save.inv; S.ss = !!r.save.ss; S.claim = r.save.claim || 0; S.seq = r.save.seq || S.inv.reduce((m, i) => Math.max(m, i.id), 0) + 1; }
+  if (r.save && Array.isArray(r.save.inv)) { S.inv = r.save.inv; S.ss = !!r.save.ss; S.claim = r.save.claim || 0; S.fast = !!r.save.fast; S.multi = !!r.save.multi; S.seq = r.save.seq || S.inv.reduce((m, i) => Math.max(m, i.id), 0) + 1; }
   S.srv = { bal: S.bal, name: S.name, opened: S.opened }; persist(); renderBal(); renderInv(); renderSSBtn(); renderStats();
 }
 // Two-way sync: edits made in the Supabase Table Editor (balance, username, cases) are pulled into the game;
@@ -483,6 +567,7 @@ $('lbRefresh').onclick = loadLb; $('lbSearch').oninput = drawLb;
 
 /* ---------- Tabs, stats, reset ---------- */
 function renderStats() {
+  renderUps();
   $('syncMsg').textContent = syncMsg;
   const worth = S.inv.reduce((t, i) => t + sellOf(i), 0);
   $('stats').innerHTML = [['Cases opened', S.opened], ['Items owned', S.inv.length], ['Inventory value', '$ ' + money(worth)], ['Best drop', S.best ? esc(S.best.name) : '—']].map(([a, b]) => `<div>${a}<b>${b}</b></div>`).join('');
@@ -491,7 +576,7 @@ $('nav').onclick = e => {
   const t = e.target.dataset.t; if (!t) return;
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b === e.target));
   document.querySelectorAll('.tab').forEach(s => s.classList.toggle('on', s.id === t));
-  if (t === 'lb') loadLb(); if (t === 'info') renderStats();
+  if (t === 'lb') loadLb(); if (t === 'tu') renderTU(); if (t === 'info') renderStats();
 };
 $('syncNow').onclick = async () => { syncMsg = 'Syncing…'; renderStats(); await sync(); renderStats(); };
 $('reset').onclick = async () => { if (await ask('Reset all progress?', 'Your inventory, balance and stats will be erased. You stay logged in.', 'Reset')) { const keep = { id: S.id, name: S.name }; S = Object.assign(fresh(), keep); save(); renderInv(); renderSSBtn(); renderStats(); } };
