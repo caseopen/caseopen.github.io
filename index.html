@@ -98,14 +98,15 @@ td{padding:14px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}tr.
   <div class="row"><div class="bal" id="bal">0.20 $</div><button class="btn" id="profile" aria-label="Change username">Profile</button></div>
 </header>
 <nav id="nav">
-  <button class="on" data-t="inv">Inventory</button><button data-t="store">Store</button><button data-t="tu">Trade up</button><button data-t="lb">Leaderboard</button><button data-t="news">News</button><button data-t="info">Info</button>
+  <button class="on" data-t="inv">Inventory</button><button data-t="store">Store</button><button data-t="tu">Trade up</button><button data-t="upg">Upgrades</button><button data-t="lb">Leaderboard</button><button data-t="news">News</button><button data-t="info">Info</button>
 </nav>
 <main>
  <section class="tab on" id="inv">
   <div class="bar"><span id="invCount"></span><select id="sort" aria-label="Sort inventory"><option value="new">Newest</option><option value="hi">Rarity (high to low)</option><option value="lo">Rarity (low to high)</option></select></div>
   <div class="grid" id="grid"></div>
  </section>
- <section class="tab" id="store"><div class="stores" id="stores"></div><h2 style="margin:40px 0 14px;text-align:center">Upgrades</h2><div class="stores" id="ups"></div></section>
+ <section class="tab" id="store"><div class="stores" id="stores"></div></section>
+ <section class="tab" id="upg"><h2 style="margin:0 0 14px">Upgrades</h2><div class="stores" id="ups" style="justify-content:flex-start"></div></section>
  <section class="tab" id="tu">
   <div class="bar"><div><h2 style="color:var(--txt)">Trade up</h2><span class="note">Trade skins of one rarity for a better one. Skins from different cases can be mixed: the result comes from a case with odds matching how many skins you put in from it.</span></div></div>
   <div class="chips" id="tuTiers"></div>
@@ -206,7 +207,7 @@ const imgTag = (src, alt, extra='') => `<img src="${esc(src)}" alt="${esc(alt)}"
 /* ---------- State ---------- */
 const KEY = 'casegamble.v2';
 let S = load();
-function fresh() { return { id: 'p_' + Math.random().toString(36).slice(2,14) + Date.now().toString(36), name: null, bal: CFG.startCents, opened: 0, best: null, inv: [], ss: false, sort: 'new', seq: 1, claim: 0, mute: false, fast: false, multi: false }; }
+function fresh() { return { id: 'p_' + Math.random().toString(36).slice(2,14) + Date.now().toString(36), name: null, bal: CFG.startCents, opened: 0, best: null, inv: [], ss: false, sort: 'new', seq: 1, claim: 0, mute: false, fast: false, multi: false, auto: false, autoOn: true }; }
 function load() {
   try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.id) return Object.assign(fresh(), v); } catch (e) {}
   const s = fresh();
@@ -314,11 +315,12 @@ function tickCd() {
     c.classList.toggle('cool', left > 0);
     if (left > 0) { c.style.setProperty('--p', (left / cdMs() * 100) + '%'); c.querySelector('.cdt').textContent = Math.ceil(left / 1000) + ' sec'; }
   });
+  if (S.auto && S.autoOn !== false && sess && left <= 0 && !rolling) claim(Object.keys(CASES)[0], true); // Auto buy
 }
-function claim(id) {
+function claim(id, quiet) {
   const w = S.claim + cdMs() - Date.now();
   if (w > 0) { toast('Next free case in ' + Math.ceil(w / 1000) + 's'); return false; }
-  S.claim = Date.now(); addCase(id); toast('Added ' + CASES[id].name); return true;
+  S.claim = Date.now(); addCase(id); if (!quiet) toast('Added ' + CASES[id].name); return true;
 }
 function addCase(id) { S.inv.push({ id: S.seq++, type: 'case', caseId: id, name: CASES[id].name, rarity: 'consumer' }); save(); renderInv(); }
 function showDetails(id) {
@@ -431,16 +433,18 @@ $('tuGo').onclick = () => {
 
 /* ---------- Upgrades ---------- */
 const UPS = [
-  { k: 'fast', name: 'Fast claim', desc: 'Free case cooldown drops from 10 seconds to 5.', cost: 2500 },
-  { k: 'multi', name: 'Multi open', desc: 'Open up to 3 cases at once, stacked on screen.', cost: 7500 }
+  { k: 'fast', name: 'Fast claim', desc: 'Free case cooldown drops from 10 seconds to 5.', cost: 15000 },
+  { k: 'multi', name: 'Multi open', desc: 'Open up to 3 cases at once, stacked on screen.', cost: 7500 },
+  { k: 'auto', name: 'Auto buy', desc: 'Automatically grabs a free case every time the cooldown ends, while the page is open. Can be switched on and off.', cost: 100000, toggle: 'autoOn' }
 ];
 function renderUps() {
   const box = $('ups'); box.innerHTML = '';
   UPS.forEach(u => {
     const el = document.createElement('div'), b = document.createElement('button');
     el.className = 'up'; el.innerHTML = `<div>${u.name}</div><p>${u.desc}</p>`;
-    b.className = 'btn ' + (S[u.k] ? '' : 'gold'); b.disabled = !!S[u.k]; b.textContent = S[u.k] ? 'Owned' : 'Buy $ ' + money(u.cost);
+    b.className = 'btn ' + (S[u.k] ? '' : 'gold'); b.disabled = !!S[u.k] && !u.toggle; b.textContent = S[u.k] ? (u.toggle ? u.name + ': ' + (S[u.toggle] !== false ? 'ON' : 'OFF') : 'Owned') : 'Buy $ ' + money(u.cost);
     b.onclick = async () => {
+      if (S[u.k] && u.toggle) { S[u.toggle] = S[u.toggle] === false; save(); renderUps(); return; }
       if (S.bal < u.cost) return toast('Need $ ' + money(u.cost));
       if (!(await ask('Buy ' + u.name + '?', 'Costs $ ' + money(u.cost) + '.', 'Buy')) || S.bal < u.cost) return;
       S.bal -= u.cost; S[u.k] = true; save(); renderUps(); toast(u.name + ' unlocked');
@@ -485,13 +489,13 @@ const rpc = (fn, args) => sb('rpc/' + fn, 'POST', args);
 let sess = null; try { sess = JSON.parse(localStorage.getItem('casegamble.session')); } catch (e) {}
 const setSess = v => { sess = v; try { v ? localStorage.setItem('casegamble.session', JSON.stringify(v)) : localStorage.removeItem('casegamble.session'); } catch (e) {} };
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-const saveBlob = () => ({ inv: S.inv, ss: S.ss, seq: S.seq, claim: S.claim, fast: S.fast, multi: S.multi });
+const saveBlob = () => ({ inv: S.inv, ss: S.ss, seq: S.seq, claim: S.claim, fast: S.fast, multi: S.multi, auto: S.auto, autoOn: S.autoOn !== false });
 let syncMsg = 'Not synced yet.';
 let syncT; const scheduleSync = () => { clearTimeout(syncT); syncT = setTimeout(sync, 2000); };
 function applyServer(r) { // load everything from the account on the server
   S.name = r.username; S.bal = Math.round((+r.balance || 0) * 100); S.opened = r.cases_opened || 0;
   S.best = r.best_item ? { name: r.best_item, rarity: r.best_item_rarity } : null;
-  if (r.save && Array.isArray(r.save.inv)) { S.inv = r.save.inv; S.ss = !!r.save.ss; S.claim = r.save.claim || 0; S.fast = !!r.save.fast; S.multi = !!r.save.multi; S.seq = r.save.seq || S.inv.reduce((m, i) => Math.max(m, i.id), 0) + 1; }
+  if (r.save && Array.isArray(r.save.inv)) { S.inv = r.save.inv; S.ss = !!r.save.ss; S.claim = r.save.claim || 0; S.fast = !!r.save.fast; S.multi = !!r.save.multi; S.auto = !!r.save.auto; S.autoOn = r.save.autoOn !== false; S.seq = r.save.seq || S.inv.reduce((m, i) => Math.max(m, i.id), 0) + 1; }
   S.srv = { bal: S.bal, name: S.name, opened: S.opened }; persist(); renderBal(); renderInv(); renderSSBtn(); renderStats();
 }
 // Two-way sync: edits made in the Supabase Table Editor (balance, username, cases) are pulled into the game;
@@ -599,7 +603,7 @@ $('imp').onclick = () => {
 
 /* ---------- Boot ---------- */
 (async function boot() {
-  renderBal(); renderStore(); renderInv(); renderSSBtn(); renderMute(); setInterval(tickCd, 100); tickCd();
+  renderBal(); renderStore(); renderInv(); renderSSBtn(); renderMute(); renderUps(); setInterval(tickCd, 100); tickCd();
   setInterval(sync, 10000); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
   if (!sess) { showAuth(); return; }
   if (S.id !== sess.id) { // logged in on a new browser: load the account from the server
