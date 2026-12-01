@@ -56,11 +56,21 @@ select option{background:#222}
 .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
 .hdr{color:var(--dim);letter-spacing:2px;font-size:13px;text-transform:uppercase}
 h2{font-size:28px;margin:6px 0}
-.vp{position:relative;width:100%;height:200px;overflow:hidden}
+.vp{position:relative;width:100%;height:320px;overflow:hidden}
 .vp::before,.vp::after{content:'';position:absolute;top:0;bottom:0;width:min(200px,20vw);z-index:5;pointer-events:none}
 .vp::before{left:0;background:linear-gradient(90deg,#000,transparent)}.vp::after{right:0;background:linear-gradient(270deg,#000,transparent)}
-.sel{position:absolute;left:50%;top:0;bottom:0;width:3px;background:var(--green);box-shadow:0 0 18px var(--green);z-index:6;transform:translateX(-50%)}
-.track{display:flex;gap:8px;position:absolute;top:10px;left:0;will-change:transform}
+.sel{position:absolute;left:50%;top:10px;bottom:10px;width:2px;background:var(--gold);box-shadow:0 0 12px var(--gold);z-index:8;transform:translateX(-50%)}
+.ring{position:absolute;left:50%;top:50%;width:300px;height:300px;transform:translate(-50%,-50%);border-radius:50%;border:3px solid rgba(255,255,255,.3);box-shadow:0 0 0 2000px rgba(0,0,0,.6);z-index:4;pointer-events:none}
+.lens{position:absolute;inset:0;clip-path:circle(150px at 50% 50%);z-index:6;pointer-events:none;background:radial-gradient(circle at 50% 50%,#2b2620,#0c0a08)}
+.zoom{position:absolute;inset:0;transform:scale(1.7);transform-origin:50% 50%}
+.case{position:relative}
+.cd{display:none;position:absolute;inset:0;background:rgba(15,13,11,.9);z-index:3;flex-direction:column;align-items:center;justify-content:center;gap:34px;padding-top:20px}
+.case.cool .cd{display:flex}.case.cool{cursor:not-allowed}
+.sw{position:relative;width:96px;height:96px;border-radius:50%;border:9px solid #333;background:conic-gradient(#e84a4a var(--p,100%),#fff 0)}
+.sw::before{content:'';position:absolute;top:-27px;left:50%;width:34px;height:10px;background:#333;border-radius:3px;transform:translateX(-50%)}
+.sw::after{content:'';position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:#fff;border:5px solid #333;box-sizing:content-box;margin:-12px}
+.cdt{color:#e84a4a;font-size:26px}
+.track{display:flex;gap:8px;position:absolute;top:70px;left:0;will-change:transform}
 .ri{width:190px;height:180px;flex:none;border:1px solid var(--line);border-bottom:3px solid var(--rc);border-radius:4px;background:linear-gradient(180deg,rgba(60,55,50,.6),rgba(20,18,15,.95));padding:10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
 .ri img{max-width:90%;max-height:90px;object-fit:contain}.ri span{font-size:11px;text-align:center;line-height:1.3}
 #skip{position:absolute;bottom:10%}
@@ -121,7 +131,7 @@ td{padding:14px;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}tr.
 <div class="ov" id="details"><div class="box wide"><div class="row" style="gap:24px;flex-wrap:wrap"><div class="big" style="width:150px;height:150px;margin:0" id="dImg"></div><div><h2 id="dN"></h2><div style="color:var(--green);font-size:24px;margin-bottom:12px">Free</div><button class="btn green" id="dGet">Get case</button></div></div>
  <div class="hdr" style="margin:24px 0 4px">Case contents and odds</div><div id="dBody"></div><div class="acts"><button class="btn" data-close>Close</button></div></div></div>
 
-<div class="ov" id="roll"><div style="width:100%;display:flex;flex-direction:column;align-items:center"><div class="vp"><div class="sel"></div><div class="track" id="track"></div></div><button class="btn" id="skip">Skip</button></div></div>
+<div class="ov" id="roll"><div style="width:100%;display:flex;flex-direction:column;align-items:center"><div class="vp"><div class="track" id="track"></div><div class="ring"></div><div class="lens"><div class="zoom"><div class="track" id="track2"></div></div></div><div class="sel"></div></div><button class="btn" id="skip">Skip</button></div></div>
 
 <div class="ov" id="reveal"><div class="box"><div class="hdr" id="wR"></div><h2 id="wN" style="font-size:34px"></h2><div class="rar" id="wBar"></div><div class="big" id="wImg" style="height:260px"></div><div id="wHint" style="color:var(--gold);min-height:22px"></div>
  <div class="acts"><button class="btn" id="wKeep">Keep</button><button class="btn gold" id="wSell">Sell</button><button class="btn green" id="wAgain">Open another</button></div></div></div>
@@ -276,14 +286,21 @@ function renderStore() {
   $('stores').innerHTML = '';
   Object.entries(CASES).forEach(([id, c]) => {
     const el = document.createElement('div'); el.className = 'case'; el.tabIndex = 0;
-    el.innerHTML = `<div class="im">${imgTag(CFG.img + c.file, c.name)}</div><div class="in"><div>${esc(c.name)}</div><div class="pr">Free</div><button class="btn" style="margin-top:8px;padding:6px 10px;font-size:11px">View contents</button></div>`;
+    el.innerHTML = `<div class="im">${imgTag(CFG.img + c.file, c.name)}</div><div class="cd"><div class="sw"></div><div class="cdt"></div></div><div class="in"><div>${esc(c.name)}</div><div class="pr">Free</div><button class="btn" style="margin-top:8px;padding:6px 10px;font-size:11px">View contents</button></div>`;
     el.querySelector('button').onclick = e => { e.stopPropagation(); showDetails(id); };
-    const get = () => claim(id); el.onclick = get;
+    const get = () => { claim(id); tickCd(); }; el.onclick = get;
     el.onkeydown = e => { if (e.key === 'Enter' && e.target === el) get(); };
     $('stores').appendChild(el);
   });
 }
-const CLAIM_CD = 8000;
+const CLAIM_CD = 10000;
+function tickCd() {
+  const left = S.claim + CLAIM_CD - Date.now();
+  document.querySelectorAll('.case').forEach(c => {
+    c.classList.toggle('cool', left > 0);
+    if (left > 0) { c.style.setProperty('--p', (left / CLAIM_CD * 100) + '%'); c.querySelector('.cdt').textContent = Math.ceil(left / 1000) + ' sec'; }
+  });
+}
 function claim(id) {
   const w = S.claim + CLAIM_CD - Date.now();
   if (w > 0) { toast('Next free case in ' + Math.ceil(w / 1000) + 's'); return false; }
@@ -313,7 +330,7 @@ function openCase(invId) {
   if (!S.best || RAR[win.rarity].rank > RAR[S.best.rarity].rank) S.best = { name: win.name, rarity: win.rarity };
   save(); renderInv();
   rolling = true;
-  const W = 198, N = 60, WIN = 45, track = $('track');
+  const W = 198, N = 60, WIN = 45, track = $('track'), track2 = $('track2'), both = [track, track2];
   track.innerHTML = '';
   for (let i = 0; i < N; i++) {
     const it = i === WIN ? win : pick(fill), el = document.createElement('div');
@@ -321,13 +338,14 @@ function openCase(invId) {
     el.innerHTML = `${i === WIN && win.glove ? imgTag(CFG.img + 'gold.webp', 'Rare special item') : imgTag(CFG.img + 'weapons/skins/' + it.file, it.name)}<span>${esc(it.glove ? '★ Rare special item' : it.name)}</span>`;
     track.appendChild(el);
   }
+  track2.innerHTML = track.innerHTML;
   open('roll');
   const half = $('roll').clientWidth / 2, target = half - (WIN * W + 95 + (Math.random() - .5) * 80);
-  track.style.transition = 'none'; track.style.transform = `translateX(${half - 95}px)`; track.getBoundingClientRect();
+  both.forEach(t => { t.style.transition = 'none'; t.style.transform = `translateX(${half - 95}px)`; }); track.getBoundingClientRect();
   let done = false;
   for (let k = 1; k < 40; k++) setTimeout(() => { if (!done) beep(520 + (k % 2) * 60, .03); }, 6000 * Math.pow(k / 40, 2));
   const end = () => { if (done) return; done = true; rolling = false; close('roll'); showReveal(prize, win); };
-  requestAnimationFrame(() => { track.style.transition = 'transform 6s cubic-bezier(.15,0,.1,1)'; track.style.transform = `translateX(${target}px)`; });
+  requestAnimationFrame(() => both.forEach(t => { t.style.transition = 'transform 6s cubic-bezier(.15,0,.1,1)'; t.style.transform = `translateX(${target}px)`; }));
   track.ontransitionend = end; $('skip').onclick = end; setTimeout(end, 6600);
 }
 function showReveal(prize, def) {
@@ -463,7 +481,7 @@ $('imp').onclick = () => {
 
 /* ---------- Boot ---------- */
 (async function boot() {
-  renderBal(); renderStore(); renderInv(); renderSSBtn(); renderMute();
+  renderBal(); renderStore(); renderInv(); renderSSBtn(); renderMute(); setInterval(tickCd, 100); tickCd();
   if (!S.name) { askName(true); return; }
   // Only adopt server data on a brand-new device; never overwrite local progress.
   if (S.opened === 0 && !S.inv.length) {
