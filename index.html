@@ -421,19 +421,30 @@ async function token() {
 }
 let syncMsg = 'Not synced yet.';
 let syncT; const scheduleSync = () => { clearTimeout(syncT); syncT = setTimeout(sync, 2000); };
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+// Two-way sync: edits made in the Supabase Table Editor (balance, username, cases) are pulled into the game;
+// everything else the game changes is pushed. If both changed the same field, the Supabase value wins.
 async function sync() {
-  if (!S.name) return;
+  if (!S.name || rolling) return;
   try {
     let t; // signed-in identity if anonymous auth is enabled, otherwise fall back to the publishable key
-    try { t = await token(); if (S.id !== auth.uid) { S.id = auth.uid; S.reg = false; } } catch (e) { t = undefined; }
-    if (!S.reg) { // the server starts every account at zero; real progress then catches up under its limits
+    try { t = await token(); if (S.id !== auth.uid) { S.id = auth.uid; S.reg = false; S.srv = null; } } catch (e) { t = undefined; }
+    if (!S.reg) {
       try { await sb('players', 'POST', { id: S.id, username: S.name, balance: 0.2, cases_opened: 0 }, t); } catch (e) { if (!/409/.test(e.message)) throw e; }
-      S.reg = true; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+      S.reg = true; persist();
+    }
+    const rows = await sb('players?select=username,balance,cases_opened&id=eq.' + encodeURIComponent(S.id), 'GET', null, t), row = rows && rows[0];
+    let pulled = false;
+    if (row && S.srv) {
+      const sBal = Math.round((+row.balance || 0) * 100);
+      if (sBal !== S.srv.bal) { S.bal = sBal; pulled = true; }
+      if (row.username && row.username !== S.srv.name) { S.name = row.username; pulled = true; }
+      if (row.cases_opened != null && row.cases_opened !== S.srv.opened) { S.opened = row.cases_opened; pulled = true; }
     }
     await sb('players?on_conflict=id', 'POST', { id: S.id, username: S.name, balance: S.bal / 100, cases_opened: S.opened, best_item: S.best && S.best.name, best_item_rarity: S.best && S.best.rarity, updated_at: new Date().toISOString() }, t);
-    let sv = '';
-    try { const r = await sb('players?select=balance,cases_opened&id=eq.' + encodeURIComponent(S.id), 'GET', null, t); if (r && r[0]) sv = ` Server has $ ${(+r[0].balance).toFixed(2)} and ${r[0].cases_opened} cases (you: $ ${money(S.bal)}, ${S.opened}).`; } catch (e) {}
-    syncMsg = 'Leaderboard sync OK at ' + new Date().toLocaleTimeString() + '.' + sv;
+    S.srv = { bal: S.bal, name: S.name, opened: S.opened }; persist();
+    if (pulled) { renderBal(); renderStats(); }
+    syncMsg = 'Leaderboard sync OK at ' + new Date().toLocaleTimeString() + (pulled ? ' (pulled changes from Supabase)' : '') + '. Balance $ ' + money(S.bal) + '.';
   } catch (e) { syncMsg = 'Leaderboard sync failed: ' + e.message; console.warn('Sync failed', e); }
 }
 let lbMode = 'balance', lbData = [];
@@ -483,7 +494,7 @@ $('imp').onclick = () => {
 
 /* ---------- Boot ---------- */
 (async function boot() {
-  renderBal(); renderStore(); renderInv(); renderSSBtn(); renderMute(); setInterval(tickCd, 100); tickCd();
+  renderBal(); renderStore(); renderInv(); renderSSBtn(); renderMute(); setInterval(tickCd, 100); tickCd(); setInterval(sync, 10000); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
   if (!S.name) { askName(true); return; }
   // Only adopt server data on a brand-new device; never overwrite local progress.
   if (S.opened === 0 && !S.inv.length) {
